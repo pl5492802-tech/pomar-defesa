@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <algorithm>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include "video.h"
 #include "xsdk/kernel.h"
@@ -55,7 +57,8 @@ static bool OnPath(float x,float y){
   return false;
 }
 
-static void Reset(){ memset(tw,0,sizeof(tw)); memset(en,0,sizeof(en)); memset(sh,0,sizeof(sh)); memset(po,0,sizeof(po));
+static bool ondaViva=false;
+static void Reset(){ ondaViva=false; memset(po,0,sizeof(po)); memset(tw,0,sizeof(tw)); memset(en,0,sizeof(en)); memset(sh,0,sizeof(sh)); memset(po,0,sizeof(po));
   money=diff==0?900:diff==1?650:500; lives=diff==0?200:diff==1?100:40; wave=0; left=0; pick=-1; cdMeteor=cdFreeze=0; speed=1; }
 
 // colisao: meia largura do corpo por tipo e nivel
@@ -64,6 +67,49 @@ static float Corpo(const Enemy&e){
   return R[e.kind][e.lvl];
 }
 // quem chega com a entrada cheia espera na fila, fora da tela
+// ---------- Saves (pasta game:\save) ----------
+#define PASTA    "game:\\save"
+#define ARQ_JOGO "game:\\save\\progresso.dat"
+#define ARQ_TMP  "game:\\save\\progresso.tmp"
+#define ARQ_REC  "game:\\save\\recordes.dat"
+struct Save { uint32_t magica,tamanho; int map,diff,money,lives,wave; Tower torres[NT]; };
+static const uint32_t MAGICA=0x504F4D31;   // "POM1"
+static int recorde[2][3];                  // maior onda por mapa e dificuldade
+static Save guardado; static bool temSave=false;
+static bool LerSave(const char* arq){
+  FILE* f=fopen(arq,"rb"); if(!f)return false;
+  bool ok=fread(&guardado,1,sizeof(guardado),f)==sizeof(guardado); fclose(f);
+  ok=ok&&guardado.magica==MAGICA&&guardado.tamanho==sizeof(Save)&&guardado.map>=0&&guardado.map<2&&guardado.diff>=0&&guardado.diff<3&&guardado.wave>=0&&guardado.wave<50;
+  for(int i=0;ok&&i<NT;i++){ const Tower&t=guardado.torres[i]; if(t.on&&(t.type<0||t.type>5||t.mode<0||t.mode>3))ok=false;
+    for(int k=0;ok&&t.on&&k<3;k++) if(t.up[k]<0||t.up[k]>4)ok=false; }
+  return ok;
+}
+static void AbrirSaves(){
+  mkdir(PASTA,0777);                       // se ja existe, nao faz nada
+  temSave=LerSave(ARQ_JOGO)||LerSave(ARQ_TMP);
+  FILE* f=fopen(ARQ_REC,"rb"); if(f){ if(fread(recorde,1,sizeof(recorde),f)!=sizeof(recorde))memset(recorde,0,sizeof(recorde)); fclose(f); }
+}
+static void Salvar(){
+  memset(&guardado,0,sizeof(guardado));
+  guardado.magica=MAGICA; guardado.tamanho=sizeof(Save); guardado.map=map; guardado.diff=diff;
+  guardado.money=money; guardado.lives=lives; guardado.wave=wave; memcpy(guardado.torres,tw,sizeof(tw));
+  FILE* f=fopen(ARQ_TMP,"wb"); if(!f)return;    // grava de lado para nao estragar o save bom
+  bool ok=fwrite(&guardado,1,sizeof(guardado),f)==sizeof(guardado); ok=fclose(f)==0&&ok; if(!ok)return;
+  unlink(ARQ_JOGO); rename(ARQ_TMP,ARQ_JOGO); temSave=true;
+}
+static void ApagarSave(){ unlink(ARQ_JOGO); unlink(ARQ_TMP); temSave=false; }
+static void Recorde(){
+  if(wave<=recorde[map][diff])return;
+  recorde[map][diff]=wave; FILE* f=fopen(ARQ_REC,"wb"); if(f){ fwrite(recorde,1,sizeof(recorde),f); fclose(f); }
+}
+static void Continuar(){
+  if(!temSave||(!LerSave(ARQ_JOGO)&&!LerSave(ARQ_TMP)))return;
+  map=guardado.map; diff=guardado.diff; Reset();
+  money=guardado.money; lives=guardado.lives; wave=guardado.wave; memcpy(tw,guardado.torres,sizeof(tw));
+  for(int i=0;i<NT;i++){ tw[i].cd=0; tw[i].flash=0; }
+  state=1;
+}
+
 static void Spawn(float s,float hp,bool armor,bool camo,bool boss,int kind=0,int lvl=0){
   for(int i=0;i<NE;i++) if(!en[i].on){ Enemy e={true,s,-99,-99,hp,0,0,armor,camo,boss,kind,lvl,6};
       if(s==0) for(int j=0;j<NE;j++) if(en[j].on&&(en[j].kind==3)==(kind==3)) e.s=min(e.s,en[j].s-(Corpo(e)+Corpo(en[j]))*.85f);
@@ -170,11 +216,11 @@ static void Update(float dt){
       else { Hit(k,s.dmg,s.pop,s.owner); s.last=k; if(--s.pierce<=0||e.armor)s.on=false; }
       break; } }
   if(cdMeteor>0)cdMeteor-=dt; if(cdFreeze>0)cdFreeze-=dt; if(fx>0)fx-=dt;
-  if(lives<=0){lives=0;state=3;}
-  static bool was=false;
-  if(was&&!alive){ money+=100+wave; for(int i=0;i<NT;i++) if(tw[i].on&&tw[i].type==5) money+=80+tw[i].up[0]*60+tw[i].up[1]*30+tw[i].up[2]*40;
-    if(wave>=50)state=4; }
-  was=alive;
+  if(lives<=0){ lives=0; state=3; Recorde(); ApagarSave(); return; }
+  if(ondaViva&&!alive){ money+=100+wave; for(int i=0;i<NT;i++) if(tw[i].on&&tw[i].type==5) money+=80+tw[i].up[0]*60+tw[i].up[1]*30+tw[i].up[2]*40;
+    if(wave>=50)state=4;
+    Recorde(); if(state==4)ApagarSave(); else if(state!=3)Salvar(); }
+  ondaViva=alive;
 }
 
 // ---------- Controle ----------
@@ -192,10 +238,10 @@ static void Input(float dt){
   WORD b=x.gamepad.buttons, p=b&~old; old=b; bool rt=x.gamepad.right_trigger>100, prt=rt&&!oldRT; oldRT=rt;
   if(state==0){ if(p&(INPUT_GAMEPAD_DPAD_LEFT|INPUT_GAMEPAD_DPAD_RIGHT))map^=1;
     if(p&INPUT_GAMEPAD_DPAD_UP)diff=(diff+1)%3; if(p&INPUT_GAMEPAD_DPAD_DOWN)diff=(diff+2)%3;
-    if(p&(INPUT_GAMEPAD_A|INPUT_GAMEPAD_START)){Reset();state=1;} return; }
+    if(p&INPUT_GAMEPAD_X)Continuar(); else if(p&(INPUT_GAMEPAD_A|INPUT_GAMEPAD_START)){Reset();state=1;} return; }
   if(state>=3){ if(p&INPUT_GAMEPAD_START)state=0; return; }
   if(p&INPUT_GAMEPAD_BACK)state=state==1?2:1;
-  if(state==2)return;
+  if(state==2){ if(p&INPUT_GAMEPAD_Y)state=0; return; }   // Y na pausa: volta ao lobby
   float lx=x.gamepad.thumb_lx/32767.f, ly=x.gamepad.thumb_ly/32767.f;
   if(fabsf(lx)>.2f)curX+=lx*520*dt; if(fabsf(ly)>.2f)curY-=ly*520*dt;
   curX=max(20.f,min(curX,980.f)); curY=max(20.f,min(curY,700.f));
@@ -211,6 +257,7 @@ static void Input(float dt){
     for(int k=0;k<3;k++) if((p&D[k])&&CanUp(t,k)&&money>=UpCost(t,k)){ int c=UpCost(t,k); money-=c; t.spent+=c; t.up[k]++; }
     if(p&INPUT_GAMEPAD_DPAD_DOWN)t.mode=(t.mode+1)%4;
     if(p&INPUT_GAMEPAD_Y){ money+=t.spent*7/10; t.on=false; for(int i=0;i<NS;i++) if(sh[i].owner==pick)sh[i].on=false; pick=-1; } }
+  if(left==0&&!ondaViva&&wave>0&&(p&(INPUT_GAMEPAD_A|INPUT_GAMEPAD_Y|INPUT_GAMEPAD_DPAD_LEFT|INPUT_GAMEPAD_DPAD_UP|INPUT_GAMEPAD_DPAD_RIGHT|INPUT_GAMEPAD_DPAD_DOWN)))Salvar();
   if((p&INPUT_GAMEPAD_LEFT_SHOULDER)&&cdMeteor<=0){ cdMeteor=45; fx=.3f; for(int i=0;i<NE;i++) if(en[i].on)Hit(i,4+wave/3,true,-1); }
   if((p&INPUT_GAMEPAD_RIGHT_SHOULDER)&&cdFreeze<=0){ cdFreeze=30; for(int i=0;i<NE;i++) if(en[i].on)en[i].stun=en[i].boss?1.f:4.f; }
 }
@@ -405,7 +452,10 @@ static void Render(){
   if(state==0){ Box(240,180,800,360,0xe0101820); Text(360,220,12,0xffffe040,"POMAR DEFESA");
     sprintf(s,"MAPA %d - DIRECIONAL ESQ/DIR",map+1); Text(360,340,5,W,s);
     sprintf(s,"%s - CIMA/BAIXO",diff==0?"F\301CIL":diff==1?"NORMAL":"DIF\315CIL"); Text(360,390,5,W,s);
-    Text(360,460,6,0xff80ff80,"APERTE A"); return; }
+    sprintf(s,"RECORDE: ONDA %d",recorde[map][diff]); Text(360,430,4,0xffffd860,s);
+    Text(360,470,5,0xff80ff80,"A - NOVO JOGO");
+    if(temSave){ sprintf(s,"X - CONTINUAR (ONDA %d)",guardado.wave); Text(360,505,5,0xff80e0ff,s); }
+    return; }
   { float gx=Snap(curX),gy=Snap(curY); // um so quadrado sob o cursor: verde livre, vermelho bloqueado
     if(pick<0){ bool ok=Livre(gx,gy); DWORD f=ok?0x5050ff60:0x50ff4030,b=ok?0xd080ff90:0xd0ff7060;
       Box(gx-19,gy-19,38,38,f); Box(gx-19,gy-19,38,2,b); Box(gx-19,gy+17,38,2,b); Box(gx-19,gy-17,2,34,b); Box(gx+17,gy-17,2,34,b); }
@@ -434,12 +484,13 @@ static void Render(){
   Line(curX-14,curY,curX+14,curY,3,W); Line(curX,curY-14,curX,curY+14,3,W);
   if(fx>0)Box(0,0,1000,720,0x60ff8000);
   Painel();
-  if(state==2)Text(400,330,10,W,"PAUSA");
+  if(state==2){ Text(400,330,10,W,"PAUSA"); Text(340,400,4,W,"Y - VOLTAR AO LOBBY"); }
   if(state>=3){ Box(200,260,600,200,0xe0000000); Text(260,300,10,W,state==3?"DERROTA":"VIT\323RIA"); Text(260,400,4,W,"APERTE START"); }
 }
 
 int main(void){
   if(!VideoAbrir())return 1;
+  AbrirSaves();
   texMapa=TexCarregar("game:\\mapa.png");       // sem o PNG, usa o mapa simples
   texMon=TexCarregar("game:\\monstros.png");
   texCan=TexCarregar("game:\\canhoes.png");
