@@ -31,7 +31,8 @@ static const TType TT[6]={
  {"BANANEIRA",800,60,0,0,0,0xffffe040}};
 struct Tower { bool on; int type; float x,y,cd,aim,flash; int up[3],mode,spent,kills,tiros; };
 struct Enemy { bool on; float s,x,y,hp,slow,stun; bool armor,camo,boss; int kind,lvl; float cd,flashBoss; }; // kind: 0 comum,1 rapido,2 resistente,3 voador,4 chefe
-struct Shot  { bool on; float x,y,vx,vy,life; int dmg,pierce,owner; bool splash,pop; int last; float raio,atordoa; bool mina; };
+struct Shot  { bool on; float x,y,vx,vy,life; int dmg,pierce,owner; bool splash,pop; int last; float raio,atordoa; bool mina; int alvo1; float idade,dur; };
+struct Po { float x,y,t; }; static Po po[48]; static int npo;
 #define NT 60
 #define NE 400
 #define NS 300
@@ -54,7 +55,7 @@ static bool OnPath(float x,float y){
   return false;
 }
 
-static void Reset(){ memset(tw,0,sizeof(tw)); memset(en,0,sizeof(en)); memset(sh,0,sizeof(sh));
+static void Reset(){ memset(tw,0,sizeof(tw)); memset(en,0,sizeof(en)); memset(sh,0,sizeof(sh)); memset(po,0,sizeof(po));
   money=diff==0?900:diff==1?650:500; lives=diff==0?200:diff==1?100:40; wave=0; left=0; pick=-1; cdMeteor=cdFreeze=0; speed=1; }
 
 static void Spawn(float s,float hp,bool armor,bool camo,bool boss,int kind=0,int lvl=0){
@@ -87,6 +88,7 @@ static void Canhao(int n,int alvo){
   if(c>=2&&t.tiros%4==0) // mina deixada na estrada, onde o alvo esta
     for(int i=0;i<NS;i++) if(!sh[i].on){ Shot s={true,en[alvo].x,en[alvo].y,0,0,15,DANO[a]+c*2,12+c*6,n,true,true,-1,raio,atordoa,true}; sh[i]=s; break; }
 }
+static const float VPEDRA=480;
 // estilingue: pesada (up0), tiro rapido (up1), estilhacar (up2)
 static void Estilingue(int n,int alvo){
   Tower&t=tw[n]; int a=t.up[0],b=t.up[1],c=t.up[2];
@@ -97,8 +99,10 @@ static void Estilingue(int n,int alvo){
   float raio=40.f+c*10+(a==4?40:0), atordoa=a==4?.6f:a==3?.2f:0;
   int q=b>=3?3:1; if(c==1||c==3)q+=2; if(c==4)q+=5;
   int furos=area?6+c*4+a*2:2+a*2+c;
+  float dx=en[alvo].x-t.x,dy=en[alvo].y-t.y,voo=sqrtf(dx*dx+dy*dy)/VPEDRA;
   for(int j=0;j<q;j++){ float g=t.aim+(j-(q-1)*.5f)*.13f;
-    for(int i=0;i<NS;i++) if(!sh[i].on){ Shot s={true,t.x,t.y,cosf(g)*620,sinf(g)*620,Range(t)/620+.05f,DANO[a],furos,n,area,quebra,-1,raio,atordoa,false}; sh[i]=s; break; } }
+    for(int i=0;i<NS;i++) if(!sh[i].on){ Shot s={true,t.x,t.y,cosf(g)*VPEDRA,sinf(g)*VPEDRA,Range(t)/VPEDRA+.15f,DANO[a],furos,n,area,quebra,-1,raio,atordoa,false};
+      s.alvo1=j==q/2?alvo+1:0; s.dur=voo+.01f; sh[i]=s; break; } }
   if(c>=3&&t.tiros%4==0) // estrepes (e brasas) deixados na estrada
     for(int i=0;i<NS;i++) if(!sh[i].on){ Shot s={true,en[alvo].x,en[alvo].y,0,0,12,DANO[a]+c-2,6+c*3,n,true,true,-1,40.f+c*8,0,true}; sh[i]=s; break; }
 }
@@ -139,9 +143,14 @@ static void Update(float dt){
     e.s+=v*dt; bool end; PathPos(e.s,e.x,e.y,end);
     if(end){ e.on=false; lives-=e.boss?100:(int)ceilf(e.hp); } }
   for(int i=0;i<NT;i++) if(tw[i].on){ if(tw[i].flash>0)tw[i].flash-=dt; if((tw[i].cd-=dt)<=0)Fire(i); }
-  for(int i=0;i<NS;i++){ Shot&s=sh[i]; if(!s.on)continue; s.x+=s.vx*dt; s.y+=s.vy*dt; if((s.life-=dt)<=0){s.on=false;continue;}
+  for(int i=0;i<48;i++) if(po[i].t>0)po[i].t-=dt;
+  for(int i=0;i<NS;i++){ Shot&s=sh[i]; if(!s.on)continue; s.idade+=dt;
+    if(s.alvo1){ const Enemy&a=en[s.alvo1-1]; float dx=a.x-s.x,dy=a.y-s.y,d=sqrtf(dx*dx+dy*dy);
+      if(!a.on||s.last==s.alvo1-1||d>250)s.alvo1=0; else if(d>1){ s.vx=dx/d*VPEDRA; s.vy=dy/d*VPEDRA; } }
+    s.x+=s.vx*dt; s.y+=s.vy*dt; if((s.life-=dt)<=0){s.on=false;continue;}
     for(int k=0;k<NE;k++){ Enemy&e=en[k]; if(!e.on||k==s.last||!Sees(tw[s.owner],e))continue; float dx=e.x-s.x,dy=e.y-s.y,r=e.boss?40.f:18.f;
       if(dx*dx+dy*dy>r*r)continue;
+      if(tw[s.owner].type==0){ Po n={s.x,s.y,.25f}; po[npo++%48]=n; }
       if(s.splash){ int c=s.pierce; for(int j=0;j<NE&&c>0;j++){ float ax=en[j].x-s.x,ay=en[j].y-s.y; if(en[j].on&&ax*ax+ay*ay<s.raio*s.raio&&Sees(tw[s.owner],en[j])){ if(s.atordoa>0)en[j].stun=en[j].boss?.1f:s.atordoa; Hit(j,s.dmg,true,s.owner);c--;} } s.on=false; }
       else { Hit(k,s.dmg,s.pop,s.owner); s.last=k; if(--s.pierce<=0||e.armor)s.on=false; }
       break; } }
@@ -198,7 +207,7 @@ static void Img(const Tex* t,float x,float y,float w,float h,float u0,float v0,f
   Vert(t,x+w+d,y,u1,v0,c); Vert(t,x+w,y+h,u1,v1,c); Vert(t,x,y+h,u0,v1,c);
 }
 static DWORD Cor(float r,float g,float b,float a){ return (DWORD)(a*255)<<24|(DWORD)(r*255)<<16|(DWORD)(g*255)<<8|(DWORD)(b*255); }
-static Tex *texMapa,*texMon,*texCan,*texEst,*texPanda,*texHud,*texFonte;
+static Tex *texMapa,*texMon,*texCan,*texEst,*texPanda,*texPedra,*texHud,*texFonte;
 static float tempo;
 static const short PL[][4]={{207,61,28,23},{354,57,39,30},{480,24,29,23},{677,28,52,30},{751,46,31,32},{21,246,28,26},{140,249,28,23},{164,265,24,25},{89,338,26,21},{151,461,32,35},{177,409,23,23},{367,236,24,28},{323,340,23,22},{307,458,24,30},{500,351,29,33},{605,175,26,29},{458,177,28,23},{532,137,20,19},{543,77,23,21},{673,258,24,28},{832,270,39,33},{927,315,49,36},{932,269,23,28},{874,182,27,21},{901,367,27,21},{830,411,26,22},{904,485,20,28},{811,562,20,28},{647,555,37,36},{926,601,23,28},{828,701,37,32},{429,615,26,29},{490,495,18,19},{416,685,24,21},{322,673,31,23},{250,701,23,30},{203,718,49,35},{498,718,29,32},{79,564,20,25},{203,718,39,28},{934,56,71,63},{974,193,65,61},{983,418,61,61},{979,548,55,63},{18,562,57,63},{44,657,68,52},{7,312,61,63},{55,33,58,49}};
 static void Quad(float x,float y,float w,float h,float d){
@@ -335,6 +344,22 @@ static void DrawTower(int type,float x,float y,float a){
   if(type==1){ for(int i=0;i<4;i++){float b=a+i*1.5708f; Tri(x,y,x+cosf(b)*24,y+sinf(b)*24,x+cosf(b+.7f)*16,y+sinf(b+.7f)*16,0xffffffff);} return; }
   Line(x,y,x+cosf(a)*26,y+sinf(a)*26,type==2?12.f:6.f,0xff202020); Circ(x,y,7,0xffffffff);
 }
+// pedra girando, em arco, com rastro
+static void DrawPedra(const Shot&p){
+  const Tower&t=tw[p.owner];
+  float k=p.dur>0?min(1.f,p.idade/p.dur):1.f;
+  float alt=p.mina?0:(1-k)*28+sinf(k*3.14159f)*16;       // sai da altura da forquilha
+  float x=p.x,y=p.y-alt, r=t.up[0]>=4?15.f:t.up[0]?11.f:8.f;
+  if(p.atordoa>.5f) for(int i=3;i>0;i--) Circ(x-p.vx*.014f*i,y-p.vy*.014f*i,r*(1-.2f*i),0x60ff7010);
+  else for(int i=3;i>0;i--) Circ(x-p.vx*.012f*i,y-p.vy*.012f*i,r*(.7f-.15f*i),0x50e8e0d0);
+  Circ(p.x,p.y+4,r*.6f,0x40000000);                      // sombra no chao
+  DWORD c=p.atordoa>.5f?0xffffa050:0xffffffff;
+  if(!texPedra){ Circ(x,y,r*.8f,0xff8c8c94); return; }
+  float g=p.idade*14, ax=cosf(g)*r, ay=sinf(g)*r;        // meia diagonal girada
+  float px[4]={x-ax+ay,x+ax+ay,x-ax-ay,x+ax-ay}, py[4]={y-ay-ax,y+ay-ax,y-ay+ax,y+ay+ax};
+  static const float U[4]={0,1,0,1},V[4]={0,0,1,1}; static const int I[6]={0,1,2,1,3,2};
+  for(int i=0;i<6;i++){ int n=I[i]; Vert(texPedra,px[n],py[n],U[n],V[n],c); }
+}
 static void Render(){
   char s[96]; DWORD W=0xffffffff;
   Box(0,0,1280,720,map?0xff3d6b7a:0xff3f7d3a);
@@ -362,7 +387,11 @@ static void Render(){
   DrawCanhoes();
   DrawMonstros();
   for(int i=0;i<NE;i++) if(en[i].on&&en[i].boss){ sprintf(s,"%d",(int)en[i].hp); Text(en[i].x-20,en[i].y-55,3,W,s); }
-  for(int i=0;i<NS;i++) if(sh[i].on){ Shot&p=sh[i]; bool fogo=p.atordoa>.5f; Circ(p.x,p.y,fogo?13.f:p.splash?8.f:4.f,fogo?0xffff6010:tw[p.owner].type==0?0xff8c8c94:0xff101010);
+  for(int i=0;i<48;i++) if(po[i].t>0){ float k=po[i].t/.25f; DWORD c=(DWORD)(k*150)<<24|0xd8c8a8;
+    for(int j=0;j<5;j++){ float a=j*1.2566f; Circ(po[i].x+cosf(a)*(1-k)*18,po[i].y+sinf(a)*(1-k)*12,3+4*k,c); } }
+  for(int i=0;i<NS;i++) if(sh[i].on){ Shot&p=sh[i];
+    if(tw[p.owner].type==0&&!p.mina){ DrawPedra(p); continue; }
+    bool fogo=p.atordoa>.5f; Circ(p.x,p.y,fogo?13.f:p.splash?8.f:4.f,fogo?0xffff6010:tw[p.owner].type==0?0xff8c8c94:0xff101010);
     if(p.mina){ Line(p.x-11,p.y,p.x+11,p.y,3,0xff303030); Line(p.x,p.y-11,p.x,p.y+11,3,0xff303030); Circ(p.x,p.y,3,0xffff3030); } }
   DrawVida();
   Line(curX-14,curY,curX+14,curY,3,W); Line(curX,curY-14,curX,curY+14,3,W);
@@ -379,6 +408,7 @@ int main(void){
   texCan=TexCarregar("game:\\canhoes.png");
   texEst=TexCarregar("game:\\estilingue.png");
   texPanda=TexCarregar("game:\\panda.png");
+  texPedra=TexCarregar("game:\\pedra.png");
   texHud=TexCarregar("game:\\hud.png");
   texFonte=TexCarregar("game:\\fonte.png");
   for(;;){
