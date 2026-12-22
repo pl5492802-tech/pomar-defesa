@@ -332,7 +332,7 @@ static void Painel(){
   Card(1108,208,24,22,W,AZ); Text(1115,212,3,W,"X"); Text(1140,212,3,W,"TROCA");
   if(pick>=0&&tipo==0){ static const char*NE0[3][4]={{"PEDRA PESADA","MUNI\307\303O DE FERRO","ESTILINGUE DE S\315TIO","CATAPULTA DE IMPACTO"},{"EL\301STICO DUPLO","MIRA DE PRECIS\303O","TIRO TRIPLO","BATERIA DE EL\301STICO"},{"SACO DE ESTILHA\307OS","PEDRAS EXPLOSIVAS","CHUTE DE ESTREPES","CHUVA DE ESTILHA\307OS"}};
     const Tower&t=tw[pick]; int lin=0; for(int k=1;k<3;k++) if(t.up[k]>t.up[lin])lin=k; if(t.up[lin]) Text(1018,240,2.5f,OURO,NE0[lin][t.up[lin]-1]); }
-  if(pick>=0&&tipo==2){ static const char*NOME[3][4]={{"BALA PESADA","PERFURADOR","MARTELO DE CERCO","CATACLISMO"},{"P\323LVORA R\301PIDA","MIRA ELEVADA","CANO DUPLO","BATERIA AUTOM\301TICA"},{"ESTILHA\307OS","CARGA DE MINAS","MORTEIRO","TEMPESTADE"}};
+  if(pick>=0&&tipo==2){ static const char*NOME[3][4]={{"BALA PESADA","PERFURADOR","MARTELO DE CERCO","CATACLISMO"},{"P\323LVORA R\301PIDA","MIRA ELEVADA","CANO DUPLO","BATERIA AUTOM\301TICA"},{"ESTILHA\307OS","CARGA DE MINAS","MORTEIRO DE IMPACTO","TEMPESTADE DE CINZAS"}};
     const Tower&t=tw[pick]; int lin=0; for(int k=1;k<3;k++) if(t.up[k]>t.up[lin])lin=k; if(t.up[lin]) Text(1018,240,3,OURO,NOME[lin][t.up[lin]-1]); }
   Text(1086,272,3.5f,0xffc8d4e0,"MELHORIAS");
   if(pick>=0){ Tower&t=tw[pick]; int cap=(t.type==0||t.type==2)?4:3;
