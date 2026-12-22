@@ -207,7 +207,7 @@ static void Img(const Tex* t,float x,float y,float w,float h,float u0,float v0,f
   Vert(t,x+w+d,y,u1,v0,c); Vert(t,x+w,y+h,u1,v1,c); Vert(t,x,y+h,u0,v1,c);
 }
 static DWORD Cor(float r,float g,float b,float a){ return (DWORD)(a*255)<<24|(DWORD)(r*255)<<16|(DWORD)(g*255)<<8|(DWORD)(b*255); }
-static Tex *texMapa,*texMon,*texCan,*texEst,*texPanda,*texPedra,*texTipo[5],*texHud,*texFonte;
+static Tex *texMapa,*texMon,*texCan,*texEst,*texPanda,*texPedra,*texTipo[5],*texTorre[6],*texHud,*texFonte;
 static float tempo;
 static const short PL[][4]={{207,61,28,23},{354,57,39,30},{480,24,29,23},{677,28,52,30},{751,46,31,32},{21,246,28,26},{140,249,28,23},{164,265,24,25},{89,338,26,21},{151,461,32,35},{177,409,23,23},{367,236,24,28},{323,340,23,22},{307,458,24,30},{500,351,29,33},{605,175,26,29},{458,177,28,23},{532,137,20,19},{543,77,23,21},{673,258,24,28},{832,270,39,33},{927,315,49,36},{932,269,23,28},{874,182,27,21},{901,367,27,21},{830,411,26,22},{904,485,20,28},{811,562,20,28},{647,555,37,36},{926,601,23,28},{828,701,37,32},{429,615,26,29},{490,495,18,19},{416,685,24,21},{322,673,31,23},{250,701,23,30},{203,718,49,35},{498,718,29,32},{79,564,20,25},{203,718,39,28},{934,56,71,63},{974,193,65,61},{983,418,61,61},{979,548,55,63},{18,562,57,63},{44,657,68,52},{7,312,61,63},{55,33,58,49}};
 static void Quad(float x,float y,float w,float h,float d){
@@ -275,8 +275,16 @@ static void DrawPanda(const Tower&t){
   float u0=(q%4)*.25f,u1=u0+.25f,v0=(q/4)*.5f,v1=v0+.5f; if(esq){ float x=u0;u0=u1;u1=x; }
   Img(texPanda,x0,y0,w,h,u0,v0,u1,v1);
 }
+static void DrawTorreArte(const Tower&t){
+  int lin=0; for(int k=1;k<3;k++) if(t.up[k]>t.up[lin])lin=k;
+  int col=min(3,t.up[lin]); if(col==0)lin=0;
+  float u0=col*.25f,u1=u0+.25f,v0=lin/3.f,v1=(lin+1)/3.f;
+  if((t.type==3||t.type==4)&&cosf(t.aim)<0){ float x=u0;u0=u1;u1=x; }   // vira o canhao para o alvo
+  Img(texTorre[t.type],t.x-48,t.y+22-92,96,96,u0,v0,u1,v1);
+}
 static void DrawCanhoes(){
-  for(int i=0;i<NT;i++){ Tower&t=tw[i]; if(!t.on)continue;
+  for(int gy=20;gy<=700;gy+=40) for(int i=0;i<NT;i++){ Tower&t=tw[i]; if(!t.on||(int)t.y!=gy)continue;
+    if(texTorre[t.type]){ DrawTorreArte(t); continue; }
     if(Panda(t)){ DrawPanda(t); continue; }
     if(!Arte(t.type))continue;
     int lin=0; for(int k=1;k<3;k++) if(t.up[k]>t.up[lin])lin=k;
@@ -318,7 +326,7 @@ static void Painel(){
   int tipo=pick>=0?tw[pick].type:sel;
   Card(1006,136,268,126,0xffa8703c,0xff4a3628);
   Card(1014,146,84,84,OURO,AZ);
-  if(Arte(tipo))Sprite(Arte(tipo),0,0,.2f,1/3.f,1016,tipo==0?158:162,80,tipo==0?60:54); else DrawTower(tipo,1056,188,-.6f);
+  if(Arte(tipo))Sprite(Arte(tipo),0,0,.2f,1/3.f,1016,tipo==0?158:162,80,tipo==0?60:54); else if(texTorre[tipo])Sprite(texTorre[tipo],0,0,.25f,1/3.f,1016,147,80,80); else DrawTower(tipo,1056,188,-.6f);
   Text(1108,154,3.5f,OURO,TT[tipo].name);
   Icone(0,1108,182,18); sprintf(s,"%d",TT[tipo].cost); Text(1132,184,3,W,s);
   Card(1108,208,24,22,W,AZ); Text(1115,212,3,W,"X"); Text(1140,212,3,W,"TROCA");
@@ -390,8 +398,8 @@ static void Render(){
     bool ok=pick>=0||Livre(gx,gy);
     for(int i=0;i<64;i++){ float u=i*.09817f,v=u+.09817f,ax=cx+cosf(u)*r,ay=cy+sinf(u)*r,bx=cx+cosf(v)*r,by=cy+sinf(v)*r;
       Tri(cx,cy,ax,ay,bx,by,ok?0x3060ff70:0x30ff5040); Line(ax,ay,bx,by,3,ok?0xc070ff80:0xc0ff6050); } }
-  for(int i=0;i<NT;i++) if(tw[i].on){ Tower&t=tw[i]; if(!Arte(t.type)&&!Panda(t))DrawTower(t.type,t.x,t.y,t.aim);
-    if(t.type==4&&t.flash>0){ Line(t.x,t.y,t.x+cosf(t.aim)*Range(t),t.y+sinf(t.aim)*Range(t),3,0xffff8080); }
+  for(int i=0;i<NT;i++) if(tw[i].on){ Tower&t=tw[i]; if(!Arte(t.type)&&!Panda(t)&&!texTorre[t.type])DrawTower(t.type,t.x,t.y,t.aim);
+    if(t.type==4&&t.flash>0){ Line(t.x,t.y-(texTorre[4]?34:0),t.x+cosf(t.aim)*Range(t),t.y+sinf(t.aim)*Range(t),3,0xffff8080); }
     if(t.type==3&&t.flash>0) Ring(t.x,t.y,Range(t),0xffc0f0ff); }
   static const DWORD HC[5]={0xff50a030,0xff3070e0,0xffe03030,0xfff0d020,0xff8030c0};
   for(int i=0;i<NE;i++){ Enemy&e=en[i]; if(!e.on)continue;
@@ -423,6 +431,10 @@ int main(void){
   texEst=TexCarregar("game:\\estilingue.png");
   texPanda=TexCarregar("game:\\panda.png");
   texPedra=TexCarregar("game:\\pedra.png");
+  texTorre[1]=TexCarregar("game:\\torre_catavento.png");
+  texTorre[3]=TexCarregar("game:\\torre_gelo.png");
+  texTorre[4]=TexCarregar("game:\\torre_laser.png");
+  texTorre[5]=TexCarregar("game:\\torre_bananeira.png");
   { static const char* M[5]={"game:\\mon_comum.png","game:\\mon_rapido.png","game:\\mon_resistente.png","game:\\mon_voador.png","game:\\mon_chefe.png"};
     for(int i=0;i<5;i++)texTipo[i]=TexCarregar(M[i]); }
   texHud=TexCarregar("game:\\hud.png");
