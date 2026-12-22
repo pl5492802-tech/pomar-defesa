@@ -447,14 +447,18 @@ static void DrawPedra(const Shot&p){
 static void Render(){
   char s[96]; DWORD W=0xffffffff;
   Box(0,0,1280,720,map?0xff3d6b7a:0xff3f7d3a);
-  if(map==0&&texMapa){ DrawMapa(); }
+  if(state==0){} else if(map==0&&texMapa){ DrawMapa(); }
   else for(int i=0;i<9;i++){ const float*a=MAPS[map][i],*b=MAPS[map][i+1]; Line(a[0],a[1],b[0],b[1],46,0xffc9a36a); Circ(b[0],b[1],23,0xffc9a36a); }
-  if(state==0){ Box(240,180,800,360,0xe0101820); Text(360,220,12,0xffffe040,"POMAR DEFESA");
-    sprintf(s,"MAPA %d - DIRECIONAL ESQ/DIR",map+1); Text(360,340,5,W,s);
-    sprintf(s,"%s - CIMA/BAIXO",diff==0?"F\301CIL":diff==1?"NORMAL":"DIF\315CIL"); Text(360,390,5,W,s);
-    sprintf(s,"RECORDE: ONDA %d",recorde[map][diff]); Text(360,430,4,0xffffd860,s);
-    Text(360,470,5,0xff80ff80,"A - NOVO JOGO");
-    if(temSave){ sprintf(s,"X - CONTINUAR (ONDA %d)",guardado.wave); Text(360,505,5,0xff80e0ff,s); }
+  if(state==0){
+    if(map==0&&texMapa){ Img(texMapa,0,0,1280,720,0,0,1,1); }     // o cenario cobre a tela toda no lobby
+    else Box(0,0,1280,720,map?0xff3d6b7a:0xff3f7d3a);
+    Card(276,96,728,528,0xffa8703c,0xf0101820);
+    Text(372,140,12,0xffffe040,"POMAR DEFESA");
+    sprintf(s,"MAPA %d - DIRECIONAL ESQ/DIR",map+1); Text(372,260,5,W,s);
+    sprintf(s,"%s - CIMA/BAIXO",diff==0?"F\301CIL":diff==1?"NORMAL":"DIF\315CIL"); Text(372,310,5,W,s);
+    sprintf(s,"RECORDE: ONDA %d",recorde[map][diff]); Text(372,366,5,0xffffd860,s);
+    Card(360,424,560,62,0xff80d060,0xff3f8f3a); Text(384,438,6,W,"A - NOVO JOGO");
+    if(temSave){ sprintf(s,"X - CONTINUAR (ONDA %d)",guardado.wave); Card(360,506,560,62,0xff50c8ff,0xff24506c); Text(384,520,5,W,s); }
     return; }
   { float gx=Snap(curX),gy=Snap(curY); // um so quadrado sob o cursor: verde livre, vermelho bloqueado
     if(pick<0){ bool ok=Livre(gx,gy); DWORD f=ok?0x5050ff60:0x50ff4030,b=ok?0xd080ff90:0xd0ff7060;
