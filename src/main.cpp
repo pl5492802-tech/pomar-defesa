@@ -87,8 +87,24 @@ static void Canhao(int n,int alvo){
   if(c>=2&&t.tiros%4==0) // mina deixada na estrada, onde o alvo esta
     for(int i=0;i<NS;i++) if(!sh[i].on){ Shot s={true,en[alvo].x,en[alvo].y,0,0,15,DANO[a]+c*2,12+c*6,n,true,true,-1,raio,atordoa,true}; sh[i]=s; break; }
 }
+// estilingue: pesada (up0), tiro rapido (up1), estilhacar (up2)
+static void Estilingue(int n,int alvo){
+  Tower&t=tw[n]; int a=t.up[0],b=t.up[1],c=t.up[2];
+  static const int DANO[5]={1,2,3,7,20}; static const float CAD[5]={1,.65f,.55f,.50f,.14f};
+  t.cd=.70f*CAD[b]; t.aim=atan2f(en[alvo].y-t.y,en[alvo].x-t.x); t.flash=.1f; t.tiros++;
+  bool quebra=a>=2||c>=2;                  // ferro e explosivos furam armadura
+  bool area=a>=3||c>=2;
+  float raio=40.f+c*10+(a==4?40:0), atordoa=a==4?.6f:a==3?.2f:0;
+  int q=b>=3?3:1; if(c==1||c==3)q+=2; if(c==4)q+=5;
+  int furos=area?6+c*4+a*2:2+a*2+c;
+  for(int j=0;j<q;j++){ float g=t.aim+(j-(q-1)*.5f)*.13f;
+    for(int i=0;i<NS;i++) if(!sh[i].on){ Shot s={true,t.x,t.y,cosf(g)*620,sinf(g)*620,Range(t)/620+.05f,DANO[a],furos,n,area,quebra,-1,raio,atordoa,false}; sh[i]=s; break; } }
+  if(c>=3&&t.tiros%4==0) // estrepes (e brasas) deixados na estrada
+    for(int i=0;i<NS;i++) if(!sh[i].on){ Shot s={true,en[alvo].x,en[alvo].y,0,0,12,DANO[a]+c-2,6+c*3,n,true,true,-1,40.f+c*8,0,true}; sh[i]=s; break; }
+}
 static void Fire(int n){
   Tower&t=tw[n]; const TType&T=TT[t.type]; int k=Target(t); if(k<0||t.type==5)return;
+  if(t.type==0){ Estilingue(n,k); return; }
   if(t.type==2){ Canhao(n,k); return; }
   int dmg=T.dmg+t.up[0]*(t.type==4?3:1), pierce=T.pierce+t.up[0]*2;
   t.cd=T.cd*(1-.2f*t.up[2]); t.aim=atan2f(en[k].y-t.y,en[k].x-t.x); t.flash=.1f;
@@ -146,7 +162,7 @@ static bool Livre(float x,float y){
 }
 static int Near(){ for(int i=0;i<NT;i++) if(tw[i].on){ float dx=tw[i].x-curX,dy=tw[i].y-curY; if(dx*dx+dy*dy<30*30)return i; } return -1; }
 static int UpCost(const Tower&t,int p){ return TT[t.type].cost*(t.up[p]+1)*(t.up[p]+1)/2; }
-static bool CanUp(const Tower&t,int p){ if(t.up[p]>=(t.type==2?4:3))return false; if(t.up[p]==2) for(int i=0;i<3;i++) if(t.up[i]>=3)return false; return true; }
+static bool CanUp(const Tower&t,int p){ if(t.up[p]>=((t.type==0||t.type==2)?4:3))return false; if(t.up[p]==2) for(int i=0;i<3;i++) if(t.up[i]>=3)return false; return true; }
 static void Input(float dt){
   static WORD old=0; static bool oldRT=false; INPUT_STATE x; memset(&x,0,sizeof(x)); if(XamInputGetState(0,0,&x)!=0) memset(&x,0,sizeof(x));
   WORD b=x.gamepad.buttons, p=b&~old; old=b; bool rt=x.gamepad.right_trigger>100, prt=rt&&!oldRT; oldRT=rt;
@@ -182,7 +198,7 @@ static void Img(const Tex* t,float x,float y,float w,float h,float u0,float v0,f
   Vert(t,x+w+d,y,u1,v0,c); Vert(t,x+w,y+h,u1,v1,c); Vert(t,x,y+h,u0,v1,c);
 }
 static DWORD Cor(float r,float g,float b,float a){ return (DWORD)(a*255)<<24|(DWORD)(r*255)<<16|(DWORD)(g*255)<<8|(DWORD)(b*255); }
-static Tex *texMapa,*texMon,*texCan,*texHud,*texFonte;
+static Tex *texMapa,*texMon,*texCan,*texEst,*texHud,*texFonte;
 static float tempo;
 static const short PL[][4]={{207,61,28,23},{354,57,39,30},{480,24,29,23},{677,28,52,30},{751,46,31,32},{21,246,28,26},{140,249,28,23},{164,265,24,25},{89,338,26,21},{151,461,32,35},{177,409,23,23},{367,236,24,28},{323,340,23,22},{307,458,24,30},{500,351,29,33},{605,175,26,29},{458,177,28,23},{532,137,20,19},{543,77,23,21},{673,258,24,28},{832,270,39,33},{927,315,49,36},{932,269,23,28},{874,182,27,21},{901,367,27,21},{830,411,26,22},{904,485,20,28},{811,562,20,28},{647,555,37,36},{926,601,23,28},{828,701,37,32},{429,615,26,29},{490,495,18,19},{416,685,24,21},{322,673,31,23},{250,701,23,30},{203,718,49,35},{498,718,29,32},{79,564,20,25},{203,718,39,28},{934,56,71,63},{974,193,65,61},{983,418,61,61},{979,548,55,63},{18,562,57,63},{44,657,68,52},{7,312,61,63},{55,33,58,49}};
 static void Quad(float x,float y,float w,float h,float d){
@@ -222,14 +238,14 @@ static void DrawMonstros(){
 }
 
 // ---------- Canhoes ----------
+static const Tex* Arte(int tipo){ return tipo==0?texEst:tipo==2?texCan:0; }
 static void DrawCanhoes(){
-  if(!texCan)return;
-  for(int i=0;i<NT;i++){ Tower&t=tw[i]; if(!t.on||t.type!=2)continue;
+  for(int i=0;i<NT;i++){ Tower&t=tw[i]; if(!t.on||!Arte(t.type))continue;
     int lin=0; for(int k=1;k<3;k++) if(t.up[k]>t.up[lin])lin=k;
     int col=t.up[lin]; if(col==0)lin=0;
-    float w=264*.42f,h=176*.42f,x0=t.x-w/2-(t.flash>0?cosf(t.aim)*4:0),y0=t.y+24-h; // recuo do tiro
+    float w=t.type==0?96.f:264*.42f,h=t.type==0?72.f:176*.42f,x0=t.x-w/2-(t.flash>0?cosf(t.aim)*4:0),y0=t.y+24-h; // recuo do tiro
     float u0=col/5.f,u1=u0+.2f,v0=lin/3.f,v1=(lin+1)/3.f; if(cosf(t.aim)<0){ float x=u0;u0=u1;u1=x; }
-    Img(texCan,x0,y0,w,h,u0,v0,u1,v1); }
+    Img(Arte(t.type),x0,y0,w,h,u0,v0,u1,v1); }
 }
 
 // ---------- Painel ----------
@@ -264,17 +280,19 @@ static void Painel(){
   int tipo=pick>=0?tw[pick].type:sel;
   Card(1006,136,268,126,0xffa8703c,0xff4a3628);
   Card(1014,146,84,84,OURO,AZ);
-  if(tipo==2&&texCan)Sprite(texCan,0,0,.2f,1/3.f,1016,162,80,54); else DrawTower(tipo,1056,188,-.6f);
+  if(Arte(tipo))Sprite(Arte(tipo),0,0,.2f,1/3.f,1016,tipo==0?158:162,80,tipo==0?60:54); else DrawTower(tipo,1056,188,-.6f);
   Text(1108,154,3.5f,OURO,TT[tipo].name);
   Icone(0,1108,182,18); sprintf(s,"%d",TT[tipo].cost); Text(1132,184,3,W,s);
   Card(1108,208,24,22,W,AZ); Text(1115,212,3,W,"X"); Text(1140,212,3,W,"TROCA");
+  if(pick>=0&&tipo==0){ static const char*NE0[3][4]={{"PEDRA PESADA","MUNI\307\303O DE FERRO","ESTILINGUE DE S\315TIO","CATAPULTA DE IMPACTO"},{"EL\301STICO DUPLO","MIRA DE PRECIS\303O","TIRO TRIPLO","BATERIA DE EL\301STICO"},{"SACO DE ESTILHA\307OS","PEDRAS EXPLOSIVAS","CHUTE DE ESTREPES","CHUVA DE ESTILHA\307OS"}};
+    const Tower&t=tw[pick]; int lin=0; for(int k=1;k<3;k++) if(t.up[k]>t.up[lin])lin=k; if(t.up[lin]) Text(1018,240,2.5f,OURO,NE0[lin][t.up[lin]-1]); }
   if(pick>=0&&tipo==2){ static const char*NOME[3][4]={{"BALA PESADA","PERFURADOR","MARTELO DE CERCO","CATACLISMO"},{"P\323LVORA R\301PIDA","MIRA ELEVADA","CANO DUPLO","BATERIA AUTOM\301TICA"},{"ESTILHA\307OS","CARGA DE MINAS","MORTEIRO","TEMPESTADE"}};
     const Tower&t=tw[pick]; int lin=0; for(int k=1;k<3;k++) if(t.up[k]>t.up[lin])lin=k; if(t.up[lin]) Text(1018,240,3,OURO,NOME[lin][t.up[lin]-1]); }
   Text(1086,272,3.5f,0xffc8d4e0,"MELHORIAS");
-  if(pick>=0){ Tower&t=tw[pick]; int cap=t.type==2?4:3;
-    static const char*U[3]={"ESQ: FOR\307A","CIMA: ALCANCE","DIR: RITMO"},*UC[3]={"ESQ: CERCO","CIMA: R\301PIDA","DIR: \301REA"};
+  if(pick>=0){ Tower&t=tw[pick]; int cap=(t.type==0||t.type==2)?4:3;
+    static const char*U[3]={"ESQ: FOR\307A","CIMA: ALCANCE","DIR: RITMO"},*UC[3]={"ESQ: CERCO","CIMA: R\301PIDA","DIR: \301REA"},*UE[3]={"ESQ: PESADA","CIMA: R\301PIDO","DIR: ESTILHA\307O"};
     for(int k=0;k<3;k++){ float y=294+k*56.f; Card(1006,y,268,52,BD,AZ); Icone(3+k,1012,y+5,42);
-      Text(1062,y+10,2.5f,W,t.type==2?UC[k]:U[k]);
+      Text(1062,y+10,2.5f,W,t.type==0?UE[k]:t.type==2?UC[k]:U[k]);
       for(int q=0;q<cap;q++) Card(1062+q*14.f,y+30,12,12,BD,q<t.up[k]?0xff50c8ff:0xff1c2630);
       sprintf(s,"%d/%d",t.up[k],cap); Text(1124,y+31,2.5f,W,s);
       bool pode=CanUp(t,k), tem=pode&&money>=UpCost(t,k);
@@ -318,7 +336,7 @@ static void Render(){
     bool ok=pick>=0||Livre(gx,gy);
     for(int i=0;i<64;i++){ float u=i*.09817f,v=u+.09817f,ax=cx+cosf(u)*r,ay=cy+sinf(u)*r,bx=cx+cosf(v)*r,by=cy+sinf(v)*r;
       Tri(cx,cy,ax,ay,bx,by,ok?0x3060ff70:0x30ff5040); Line(ax,ay,bx,by,3,ok?0xc070ff80:0xc0ff6050); } }
-  for(int i=0;i<NT;i++) if(tw[i].on){ Tower&t=tw[i]; if(t.type!=2||!texCan)DrawTower(t.type,t.x,t.y,t.aim);
+  for(int i=0;i<NT;i++) if(tw[i].on){ Tower&t=tw[i]; if(!Arte(t.type))DrawTower(t.type,t.x,t.y,t.aim);
     if(t.type==4&&t.flash>0){ Line(t.x,t.y,t.x+cosf(t.aim)*Range(t),t.y+sinf(t.aim)*Range(t),3,0xffff8080); }
     if(t.type==3&&t.flash>0) Ring(t.x,t.y,Range(t),0xffc0f0ff); }
   static const DWORD HC[5]={0xff50a030,0xff3070e0,0xffe03030,0xfff0d020,0xff8030c0};
@@ -329,7 +347,7 @@ static void Render(){
   DrawCanhoes();
   DrawMonstros();
   for(int i=0;i<NE;i++) if(en[i].on&&en[i].boss){ sprintf(s,"%d",(int)en[i].hp); Text(en[i].x-20,en[i].y-55,3,W,s); }
-  for(int i=0;i<NS;i++) if(sh[i].on){ Shot&p=sh[i]; bool fogo=p.atordoa>.5f; Circ(p.x,p.y,fogo?13.f:p.splash?8.f:4.f,fogo?0xffff6010:0xff101010);
+  for(int i=0;i<NS;i++) if(sh[i].on){ Shot&p=sh[i]; bool fogo=p.atordoa>.5f; Circ(p.x,p.y,fogo?13.f:p.splash?8.f:4.f,fogo?0xffff6010:tw[p.owner].type==0?0xff8c8c94:0xff101010);
     if(p.mina){ Line(p.x-11,p.y,p.x+11,p.y,3,0xff303030); Line(p.x,p.y-11,p.x,p.y+11,3,0xff303030); Circ(p.x,p.y,3,0xffff3030); } }
   DrawVida();
   Line(curX-14,curY,curX+14,curY,3,W); Line(curX,curY-14,curX,curY+14,3,W);
@@ -344,6 +362,7 @@ int main(void){
   texMapa=TexCarregar("game:\\mapa.png");       // sem o PNG, usa o mapa simples
   texMon=TexCarregar("game:\\monstros.png");
   texCan=TexCarregar("game:\\canhoes.png");
+  texEst=TexCarregar("game:\\estilingue.png");
   texHud=TexCarregar("game:\\hud.png");
   texFonte=TexCarregar("game:\\fonte.png");
   for(;;){
