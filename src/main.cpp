@@ -198,7 +198,7 @@ static void Img(const Tex* t,float x,float y,float w,float h,float u0,float v0,f
   Vert(t,x+w+d,y,u1,v0,c); Vert(t,x+w,y+h,u1,v1,c); Vert(t,x,y+h,u0,v1,c);
 }
 static DWORD Cor(float r,float g,float b,float a){ return (DWORD)(a*255)<<24|(DWORD)(r*255)<<16|(DWORD)(g*255)<<8|(DWORD)(b*255); }
-static Tex *texMapa,*texMon,*texCan,*texEst,*texHud,*texFonte;
+static Tex *texMapa,*texMon,*texCan,*texEst,*texPanda,*texHud,*texFonte;
 static float tempo;
 static const short PL[][4]={{207,61,28,23},{354,57,39,30},{480,24,29,23},{677,28,52,30},{751,46,31,32},{21,246,28,26},{140,249,28,23},{164,265,24,25},{89,338,26,21},{151,461,32,35},{177,409,23,23},{367,236,24,28},{323,340,23,22},{307,458,24,30},{500,351,29,33},{605,175,26,29},{458,177,28,23},{532,137,20,19},{543,77,23,21},{673,258,24,28},{832,270,39,33},{927,315,49,36},{932,269,23,28},{874,182,27,21},{901,367,27,21},{830,411,26,22},{904,485,20,28},{811,562,20,28},{647,555,37,36},{926,601,23,28},{828,701,37,32},{429,615,26,29},{490,495,18,19},{416,685,24,21},{322,673,31,23},{250,701,23,30},{203,718,49,35},{498,718,29,32},{79,564,20,25},{203,718,39,28},{934,56,71,63},{974,193,65,61},{983,418,61,61},{979,548,55,63},{18,562,57,63},{44,657,68,52},{7,312,61,63},{55,33,58,49}};
 static void Quad(float x,float y,float w,float h,float d){
@@ -239,8 +239,23 @@ static void DrawMonstros(){
 
 // ---------- Canhoes ----------
 static const Tex* Arte(int tipo){ return tipo==0?texEst:tipo==2?texCan:0; }
+// panda no estilingue base: panda.png tem 4x2 quadros de 360x240
+static bool Panda(const Tower&t){ return t.type==0&&texPanda&&!t.up[0]&&!t.up[1]&&!t.up[2]; }
+static void DrawPanda(const Tower&t){
+  int q=0;                                  // sem ter atirado: pegando a pedra
+  if(t.tiros>0){
+    if(t.cd<=0)q=2;                         // carregado, esperando alvo
+    else { float p=1-t.cd/.70f;             // .70 = intervalo de tiro do estilingue base
+      if(p<0)q=7; else if(p<.12f)q=6; else if(p<.28f)q=7; else q=min(5,(int)((p-.28f)/.72f*6)); } }
+  const float k=.34f; bool esq=cosf(t.aim)<0;
+  float w=360*k,h=240*k,x0=t.x-(esq?360-160:160)*k,y0=t.y+24-215*k;
+  float u0=(q%4)*.25f,u1=u0+.25f,v0=(q/4)*.5f,v1=v0+.5f; if(esq){ float x=u0;u0=u1;u1=x; }
+  Img(texPanda,x0,y0,w,h,u0,v0,u1,v1);
+}
 static void DrawCanhoes(){
-  for(int i=0;i<NT;i++){ Tower&t=tw[i]; if(!t.on||!Arte(t.type))continue;
+  for(int i=0;i<NT;i++){ Tower&t=tw[i]; if(!t.on)continue;
+    if(Panda(t)){ DrawPanda(t); continue; }
+    if(!Arte(t.type))continue;
     int lin=0; for(int k=1;k<3;k++) if(t.up[k]>t.up[lin])lin=k;
     int col=t.up[lin]; if(col==0)lin=0;
     float w=t.type==0?96.f:264*.42f,h=t.type==0?72.f:176*.42f,x0=t.x-w/2-(t.flash>0?cosf(t.aim)*4:0),y0=t.y+24-h; // recuo do tiro
@@ -336,7 +351,7 @@ static void Render(){
     bool ok=pick>=0||Livre(gx,gy);
     for(int i=0;i<64;i++){ float u=i*.09817f,v=u+.09817f,ax=cx+cosf(u)*r,ay=cy+sinf(u)*r,bx=cx+cosf(v)*r,by=cy+sinf(v)*r;
       Tri(cx,cy,ax,ay,bx,by,ok?0x3060ff70:0x30ff5040); Line(ax,ay,bx,by,3,ok?0xc070ff80:0xc0ff6050); } }
-  for(int i=0;i<NT;i++) if(tw[i].on){ Tower&t=tw[i]; if(!Arte(t.type))DrawTower(t.type,t.x,t.y,t.aim);
+  for(int i=0;i<NT;i++) if(tw[i].on){ Tower&t=tw[i]; if(!Arte(t.type)&&!Panda(t))DrawTower(t.type,t.x,t.y,t.aim);
     if(t.type==4&&t.flash>0){ Line(t.x,t.y,t.x+cosf(t.aim)*Range(t),t.y+sinf(t.aim)*Range(t),3,0xffff8080); }
     if(t.type==3&&t.flash>0) Ring(t.x,t.y,Range(t),0xffc0f0ff); }
   static const DWORD HC[5]={0xff50a030,0xff3070e0,0xffe03030,0xfff0d020,0xff8030c0};
@@ -363,6 +378,7 @@ int main(void){
   texMon=TexCarregar("game:\\monstros.png");
   texCan=TexCarregar("game:\\canhoes.png");
   texEst=TexCarregar("game:\\estilingue.png");
+  texPanda=TexCarregar("game:\\panda.png");
   texHud=TexCarregar("game:\\hud.png");
   texFonte=TexCarregar("game:\\fonte.png");
   for(;;){
