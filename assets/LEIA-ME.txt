@@ -1,4 +1,4 @@
-Coloque aqui: mapa.png, monstros.png, canhoes.png, estilingue.png, panda.png, pedra.png, hud.png, fonte.png
+Coloque aqui: mapa.png, monstros.png, canhoes.png, estilingue.png, panda.png, pedra.png, mon_resistente.png, hud.png, fonte.png
 (nomes exatamente assim, em minusculas).
 O GitHub copia os PNG para junto do default.xex no pacote gerado.
 Sem eles o jogo abre com o visual simples.

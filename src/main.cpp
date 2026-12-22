@@ -207,7 +207,7 @@ static void Img(const Tex* t,float x,float y,float w,float h,float u0,float v0,f
   Vert(t,x+w+d,y,u1,v0,c); Vert(t,x+w,y+h,u1,v1,c); Vert(t,x,y+h,u0,v1,c);
 }
 static DWORD Cor(float r,float g,float b,float a){ return (DWORD)(a*255)<<24|(DWORD)(r*255)<<16|(DWORD)(g*255)<<8|(DWORD)(b*255); }
-static Tex *texMapa,*texMon,*texCan,*texEst,*texPanda,*texPedra,*texHud,*texFonte;
+static Tex *texMapa,*texMon,*texCan,*texEst,*texPanda,*texPedra,*texTipo[5],*texHud,*texFonte;
 static float tempo;
 static const short PL[][4]={{207,61,28,23},{354,57,39,30},{480,24,29,23},{677,28,52,30},{751,46,31,32},{21,246,28,26},{140,249,28,23},{164,265,24,25},{89,338,26,21},{151,461,32,35},{177,409,23,23},{367,236,24,28},{323,340,23,22},{307,458,24,30},{500,351,29,33},{605,175,26,29},{458,177,28,23},{532,137,20,19},{543,77,23,21},{673,258,24,28},{832,270,39,33},{927,315,49,36},{932,269,23,28},{874,182,27,21},{901,367,27,21},{830,411,26,22},{904,485,20,28},{811,562,20,28},{647,555,37,36},{926,601,23,28},{828,701,37,32},{429,615,26,29},{490,495,18,19},{416,685,24,21},{322,673,31,23},{250,701,23,30},{203,718,49,35},{498,718,29,32},{79,564,20,25},{203,718,39,28},{934,56,71,63},{974,193,65,61},{983,418,61,61},{979,548,55,63},{18,562,57,63},{44,657,68,52},{7,312,61,63},{55,33,58,49}};
 static void Quad(float x,float y,float w,float h,float d){
@@ -230,9 +230,20 @@ static void DrawVida(){
 }
 
 // ---------- Monstros ----------
+// folha propria de um monstro: mon_<nome>.png, 4 quadros x 3 niveis, celulas de 96x80, pes na linha 78
+static void DrawAndando(const Enemy&e){
+  static const float ALT[3]={40,50,64};                    // altura de cada nivel na tela
+  int q=((int)(e.s/11))&3;                                  // o passo segue o caminho andado
+  float nx,ny; bool end; PathPos(e.s+4,nx,ny,end);
+  float u0=q*.25f,u1=u0+.25f,v0=e.lvl/3.f,v1=(e.lvl+1)/3.f;
+  if(!end&&nx<e.x-1){ float t=u0;u0=u1;u1=t; }
+  bool gelo=e.slow>0||e.stun>0;
+  Img(texTipo[e.kind],e.x-48,e.y+ALT[e.lvl]/2-78,96,80,u0,v0,u1,v1,Cor(gelo?.6f:1,gelo?.9f:1,1,e.camo?.45f:1));
+}
 static void DrawMonstros(){
-  if(!texMon)return;
   for(int i=0;i<NE;i++){ Enemy&e=en[i]; if(!e.on)continue;
+    if(texTipo[e.kind]){ DrawAndando(e); continue; }
+    if(!texMon)continue;
     float esc=.45f, pulo=sinf(tempo*(e.kind==1?14.f:7.f)+i);
     float w=288*esc*(1-pulo*.04f),h=192*esc*(1+pulo*.06f);
     static const short ALT[15]={64,95,115,60,83,104,78,112,135,56,78,111,118,151,183}; // altura visivel de cada sprite
@@ -382,7 +393,7 @@ static void Render(){
   static const DWORD HC[5]={0xff50a030,0xff3070e0,0xffe03030,0xfff0d020,0xff8030c0};
   for(int i=0;i<NE;i++){ Enemy&e=en[i]; if(!e.on)continue;
     if(e.armor)Ring(e.x,e.y,22,0xffc0c8d0);
-    if(!texMon)Circ(e.x,e.y,e.boss?38.f:10.f+e.lvl*4,HC[e.kind]);
+    if(!texMon&&!texTipo[e.kind])Circ(e.x,e.y,e.boss?38.f:10.f+e.lvl*4,HC[e.kind]);
     if(e.flashBoss>0)Ring(e.x,e.y,200*(1-e.flashBoss/.4f),0xffc060ff); }
   DrawCanhoes();
   DrawMonstros();
@@ -409,6 +420,8 @@ int main(void){
   texEst=TexCarregar("game:\\estilingue.png");
   texPanda=TexCarregar("game:\\panda.png");
   texPedra=TexCarregar("game:\\pedra.png");
+  { static const char* M[5]={"game:\\mon_comum.png","game:\\mon_rapido.png","game:\\mon_resistente.png","game:\\mon_voador.png","game:\\mon_chefe.png"};
+    for(int i=0;i<5;i++)texTipo[i]=TexCarregar(M[i]); }
   texHud=TexCarregar("game:\\hud.png");
   texFonte=TexCarregar("game:\\fonte.png");
   for(;;){
