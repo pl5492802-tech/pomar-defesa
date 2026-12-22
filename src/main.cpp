@@ -230,19 +230,22 @@ static void DrawVida(){
 }
 
 // ---------- Monstros ----------
-// folha propria de um monstro: mon_<nome>.png, 4 quadros x 3 niveis, celulas de 96x80, pes na linha 78
-static void DrawAndando(const Enemy&e){
-  static const float ALT[3]={40,50,64};                    // altura de cada nivel na tela
-  int q=((int)(e.s/11))&3;                                  // o passo segue o caminho andado
+// folha propria de um monstro: mon_<nome>.png, 4 quadros x 3 niveis, celulas de 160x120, pes na linha 116
+static void DrawAndando(const Enemy&e,int n){
+  static const float ALT[5][3]={{30,40,52},{36,46,60},{42,54,68},{36,46,58},{58,78,98}};   // altura na tela
+  bool voa=e.kind==3, gelo=e.slow>0||e.stun>0;
+  // quem anda da o passo conforme o caminho; a vespa bate as asas o tempo todo
+  int q= voa ? (e.stun>0?0:((int)(tempo*16)+n)&3) : ((int)(e.s/(e.kind==4?14:10)))&3;
   float nx,ny; bool end; PathPos(e.s+4,nx,ny,end);
   float u0=q*.25f,u1=u0+.25f,v0=e.lvl/3.f,v1=(e.lvl+1)/3.f;
   if(!end&&nx<e.x-1){ float t=u0;u0=u1;u1=t; }
-  bool gelo=e.slow>0||e.stun>0;
-  Img(texTipo[e.kind],e.x-48,e.y+ALT[e.lvl]/2-78,96,80,u0,v0,u1,v1,Cor(gelo?.6f:1,gelo?.9f:1,1,e.camo?.45f:1));
+  float pe=e.y+ALT[e.kind][e.lvl]/2;
+  if(voa){ Flush(); Box(e.x-10,pe-2,20,5,0x40000000); pe-=10+sinf(tempo*5+n)*3; }
+  Img(texTipo[e.kind],e.x-80,pe-116,160,120,u0,v0,u1,v1,Cor(gelo?.6f:1,gelo?.9f:1,1,e.camo?.45f:1));
 }
 static void DrawMonstros(){
   for(int i=0;i<NE;i++){ Enemy&e=en[i]; if(!e.on)continue;
-    if(texTipo[e.kind]){ DrawAndando(e); continue; }
+    if(texTipo[e.kind]){ DrawAndando(e,i); continue; }
     if(!texMon)continue;
     float esc=.45f, pulo=sinf(tempo*(e.kind==1?14.f:7.f)+i);
     float w=288*esc*(1-pulo*.04f),h=192*esc*(1+pulo*.06f);
@@ -397,7 +400,7 @@ static void Render(){
     if(e.flashBoss>0)Ring(e.x,e.y,200*(1-e.flashBoss/.4f),0xffc060ff); }
   DrawCanhoes();
   DrawMonstros();
-  for(int i=0;i<NE;i++) if(en[i].on&&en[i].boss){ sprintf(s,"%d",(int)en[i].hp); Text(en[i].x-20,en[i].y-55,3,W,s); }
+  for(int i=0;i<NE;i++) if(en[i].on&&en[i].boss){ sprintf(s,"%d",(int)en[i].hp); Text(en[i].x-20,en[i].y-(texTipo[4]?72:55),3,W,s); }
   for(int i=0;i<48;i++) if(po[i].t>0){ float k=po[i].t/.25f; DWORD c=(DWORD)(k*150)<<24|0xd8c8a8;
     for(int j=0;j<5;j++){ float a=j*1.2566f; Circ(po[i].x+cosf(a)*(1-k)*18,po[i].y+sinf(a)*(1-k)*12,3+4*k,c); } }
   for(int i=0;i<NS;i++) if(sh[i].on){ Shot&p=sh[i];
