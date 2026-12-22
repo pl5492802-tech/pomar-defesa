@@ -58,8 +58,16 @@ static bool OnPath(float x,float y){
 static void Reset(){ memset(tw,0,sizeof(tw)); memset(en,0,sizeof(en)); memset(sh,0,sizeof(sh)); memset(po,0,sizeof(po));
   money=diff==0?900:diff==1?650:500; lives=diff==0?200:diff==1?100:40; wave=0; left=0; pick=-1; cdMeteor=cdFreeze=0; speed=1; }
 
+// colisao: meia largura do corpo por tipo e nivel
+static float Corpo(const Enemy&e){
+  static const float R[5][3]={{19,25,32},{15,21,27},{22,29,37},{15,19,24},{30,40,50}};
+  return R[e.kind][e.lvl];
+}
+// quem chega com a entrada cheia espera na fila, fora da tela
 static void Spawn(float s,float hp,bool armor,bool camo,bool boss,int kind=0,int lvl=0){
-  for(int i=0;i<NE;i++) if(!en[i].on){ Enemy e={true,s,-99,-99,hp,0,0,armor,camo,boss,kind,lvl,6}; en[i]=e; return; }
+  for(int i=0;i<NE;i++) if(!en[i].on){ Enemy e={true,s,-99,-99,hp,0,0,armor,camo,boss,kind,lvl,6};
+      if(s==0) for(int j=0;j<NE;j++) if(en[j].on&&(en[j].kind==3)==(kind==3)) e.s=min(e.s,en[j].s-(Corpo(e)+Corpo(en[j]))*.85f);
+      en[i]=e; return; }
 }
 static void Hit(int i,int dmg,bool pop,int owner){
   Enemy&e=en[i]; if(!e.on)return; if(e.armor&&!pop)return;
@@ -73,7 +81,7 @@ static float Range(const Tower&t){ return TT[t.type].range*(1+.18f*t.up[1]); }
 static bool Sees(const Tower&t,const Enemy&e){ if(e.kind==3&&(t.type==3||(t.type==2&&t.up[1]<2)))return false; return !e.camo||t.up[1]>=2||t.type==4; }
 static int Target(const Tower&t){
   int best=-1; float bv=-1e9f,r=Range(t);
-  for(int i=0;i<NE;i++){ Enemy&e=en[i]; if(!e.on||!Sees(t,e))continue; float dx=e.x-t.x,dy=e.y-t.y,d=dx*dx+dy*dy; if(d>r*r)continue;
+  for(int i=0;i<NE;i++){ Enemy&e=en[i]; if(!e.on||e.s<0||!Sees(t,e))continue; float dx=e.x-t.x,dy=e.y-t.y,d=dx*dx+dy*dy; if(d>r*r)continue;
     float v=t.mode==0?e.s:t.mode==1?-e.s:t.mode==2?e.hp*10000+e.s:-d; if(v>bv){bv=v;best=i;} }
   return best;
 }
@@ -122,6 +130,13 @@ static void Fire(int n){
 
 // ---------- Ondas ----------
 static void StartWave(){ if(left>0)return; wave++; left=10+wave*3; spawned=0; spawnT=0; }
+// ate onde o inimigo i pode andar sem entrar em quem vai na frente (voadores so esbarram em voadores)
+static float Limite(int i){
+  const Enemy&e=en[i]; float lim=1e9f;
+  for(int j=0;j<NE;j++){ const Enemy&o=en[j]; if(j==i||!o.on||(o.kind==3)!=(e.kind==3))continue;
+    if(o.s>e.s||(o.s==e.s&&j<i)) lim=min(lim,o.s-(Corpo(e)+Corpo(o))*.85f); }
+  return lim;
+}
 static void Update(float dt){
   if(left>0&&(spawnT-=dt)<=0){
     static const float HPK[4][3]={{1,3,6},{1,2,4},{5,12,24},{3,6,12}};
@@ -140,7 +155,7 @@ static void Update(float dt){
       for(int t=0;t<NT;t++){ float dx=tw[t].x-e.x,dy=tw[t].y-e.y; if(tw[t].on&&dx*dx+dy*dy<200*200)tw[t].cd=2.f+e.lvl; } e.flashBoss=.4f; }
     if(e.flashBoss>0)e.flashBoss-=dt;
     if(e.stun>0){e.stun-=dt;v=0;} if(e.slow>0){e.slow-=dt;v*=.45f;}
-    e.s+=v*dt; bool end; PathPos(e.s,e.x,e.y,end);
+    e.s=max(e.s,min(e.s+v*dt,Limite(i))); bool end; PathPos(e.s,e.x,e.y,end);
     if(end){ e.on=false; lives-=e.boss?100:(int)ceilf(e.hp); } }
   for(int i=0;i<NT;i++) if(tw[i].on){ if(tw[i].flash>0)tw[i].flash-=dt; if((tw[i].cd-=dt)<=0)Fire(i); }
   for(int i=0;i<48;i++) if(po[i].t>0)po[i].t-=dt;
