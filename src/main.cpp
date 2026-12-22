@@ -391,9 +391,9 @@ static void Render(){
     sprintf(s,"MAPA %d - DIRECIONAL ESQ/DIR",map+1); Text(360,340,5,W,s);
     sprintf(s,"%s - CIMA/BAIXO",diff==0?"F\301CIL":diff==1?"NORMAL":"DIF\315CIL"); Text(360,390,5,W,s);
     Text(360,460,6,0xff80ff80,"APERTE A"); return; }
-  { float gx=Snap(curX),gy=Snap(curY); // quadrados: verde livre, vermelho bloqueado
-    for(int j=-1;j<=1;j++) for(int k=-1;k<=1;k++){ float x=gx+k*40,y=gy+j*40; if(x>980)continue; bool ok=Livre(x,y);
-      Box(x-19,y-19,38,38,ok?0x5050ff60:0x50ff4030); Box(x-19,y-19,38,2,ok?0xc080ff90:0xc0ff7060); Box(x-19,y+17,38,2,ok?0xc080ff90:0xc0ff7060); }
+  { float gx=Snap(curX),gy=Snap(curY); // um so quadrado sob o cursor: verde livre, vermelho bloqueado
+    if(pick<0){ bool ok=Livre(gx,gy); DWORD f=ok?0x5050ff60:0x50ff4030,b=ok?0xd080ff90:0xd0ff7060;
+      Box(gx-19,gy-19,38,38,f); Box(gx-19,gy-19,38,2,b); Box(gx-19,gy+17,38,2,b); Box(gx-19,gy-17,2,34,b); Box(gx+17,gy-17,2,34,b); }
     float cx=pick>=0?tw[pick].x:gx,cy=pick>=0?tw[pick].y:gy,r=pick>=0?Range(tw[pick]):TT[sel].range;
     bool ok=pick>=0||Livre(gx,gy);
     for(int i=0;i<64;i++){ float u=i*.09817f,v=u+.09817f,ax=cx+cosf(u)*r,ay=cy+sinf(u)*r,bx=cx+cosf(v)*r,by=cy+sinf(v)*r;
