@@ -336,7 +336,7 @@ static void Painel(){
     const Tower&t=tw[pick]; int lin=0; for(int k=1;k<3;k++) if(t.up[k]>t.up[lin])lin=k; if(t.up[lin]) Text(1018,240,3,OURO,NOME[lin][t.up[lin]-1]); }
   Text(1086,272,3.5f,0xffc8d4e0,"MELHORIAS");
   if(pick>=0){ Tower&t=tw[pick]; int cap=(t.type==0||t.type==2)?4:3;
-    static const char*U[3]={"ESQ: FOR\307A","CIMA: ALCANCE","DIR: RITMO"},*UC[3]={"ESQ: CERCO","CIMA: R\301PIDA","DIR: \301REA"},*UE[3]={"ESQ: PESADA","CIMA: R\301PIDO","DIR: ESTILHA\307O"};
+    static const char*U[3]={"ESQ: FOR\307A","CIMA: ALCANCE","DIR: RITMO"},*UC[3]={"ESQ: CERCO","CIMA: R\301PIDA","DIR: \301REA"},*UE[3]={"ESQ: PESADA","CIMA: R\301PIDO","DIR: LASCAS"};
     for(int k=0;k<3;k++){ float y=294+k*56.f; Card(1006,y,268,52,BD,AZ); Icone(3+k,1012,y+5,42);
       Text(1062,y+10,2.5f,W,t.type==0?UE[k]:t.type==2?UC[k]:U[k]);
       for(int q=0;q<cap;q++) Card(1062+q*14.f,y+30,12,12,BD,q<t.up[k]?0xff50c8ff:0xff1c2630);
@@ -352,7 +352,7 @@ static void Painel(){
     Icone(8,1016,536,22); sprintf(s,"ABATES: %d",t.kills); Text(1046,541,3,W,s);
   } else { Card(1006,294,268,276,BD,AZ); Text(1020,320,3,W,"A: COLOCAR TORRE"); Text(1020,350,3,W,"X: TROCAR TORRE"); Text(1020,380,3,W,"A NA TORRE: VER"); }
   Card(1006,578,130,52,BD,AZ); Icone(6,1012,583,42); Text(1062,590,2.5f,W,"LB"); sprintf(s,"METEORO"); Text(1062,610,2.5f,0xffffa040,s);
-  Card(1144,578,130,52,BD,AZ); Icone(7,1150,583,42); Text(1200,590,2.5f,W,"RB"); Text(1200,610,2,0xff80e0ff,"CONGELAR");
+  Card(1144,578,130,52,BD,AZ); Icone(7,1150,583,42); Text(1200,590,2.5f,W,"RB"); Text(1194,610,2,0xff80e0ff,"CONGELAR");
   if(cdMeteor>0){ sprintf(s,"%d",(int)cdMeteor); Box(1012,583,42,42,0xa0000000); Text(1024,598,3,W,s); }
   if(cdFreeze>0){ sprintf(s,"%d",(int)cdFreeze); Box(1150,583,42,42,0xa0000000); Text(1162,598,3,W,s); }
   Card(1006,640,268,38,0xff80d060,left>0?0xff454d55:VD); Text(1022,652,3,W,"START  INICIAR ONDA");
